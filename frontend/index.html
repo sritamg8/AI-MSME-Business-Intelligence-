@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>AI MSME Business Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+
+  <!-- Apply saved theme before first paint to avoid flicker -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem('msme_bi_theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+
+  <!-- Google Fonts: Anek Latin (headings) & Mukta (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@600;700;800&family=Mukta:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Mukta', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Anek Latin', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              primary: 'var(--primary)',
+              ink: 'var(--text)',
+              paper: 'var(--background)',
+              urgent: 'var(--urgent)',
+              warning: 'var(--warning)',
+              success: 'var(--success)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <!-- Optional GSAP for sequences (app works fully without it) -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.441.0/dist/umd/lucide.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col antialiased overflow-x-hidden">
+  <!-- Minimal Sticky Top Header + Top Navigation Bar -->
+  <header class="sticky top-0 z-30 app-header border-b border-slate-200">
+    <!-- Row 1: Page Title (+ optional Demo data badge), Upload data, Profile menu -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a
+          href="#dashboard"
+          onclick="navigateSection('home'); return false;"
+          class="flex items-center gap-2 shrink-0 pr-2.5 border-r border-slate-200"
+        >
+          <img src="/static/logo.svg" alt="AI MSME BI" width="36" height="36" class="w-9 h-9 shrink-0" />
+          <span class="font-display font-bold text-sm sm:text-base tracking-tight text-slate-900 whitespace-nowrap">
+            AI MSME BI
+          </span>
+        </a>
+        <h1 id="page-title" class="font-display font-bold text-base sm:text-xl text-slate-900 truncate">
+          Home
+        </h1>
+        <span
+          id="demo-data-badge"
+          class="hidden shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+          title="Showing sample demonstration data in ₹ INR"
+        >
+          Demo data
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="header-upload-btn"
+          onclick="navigateTo('upload')"
+          class="btn-brand-primary inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
+        >
+          <i data-lucide="upload" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>Upload data</span>
+        </button>
+
+        <!-- Profile Menu -->
+        <div class="relative">
+          <button
+            id="profile-menu-btn"
+            onclick="toggleProfileMenu()"
+            aria-haspopup="true"
+            aria-expanded="false"
+            class="inline-flex items-center gap-2 pl-1.5 pr-2 sm:pr-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            <span
+              id="profile-initials"
+              class="w-7 h-7 rounded-md btn-brand-primary inline-flex items-center justify-center text-xs font-bold shrink-0"
+            >
+              S
+            </span>
+            <span id="profile-display-name" class="hidden sm:inline text-xs font-semibold max-w-[120px] truncate">
+              Shop Owner
+            </span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+          </button>
+
+          <div
+            id="profile-popover"
+            class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 z-50"
+          >
+            <div class="px-3.5 py-2 border-b border-slate-100">
+              <div id="profile-full-name" class="text-xs font-bold text-slate-900 truncate">Shop Owner</div>
+              <div id="profile-username" class="text-[11px] text-slate-500 truncate">@owner</div>
+            </div>
+
+            <button
+              onclick="document.getElementById('profile-popover').classList.add('hidden'); navigateTo('settings');"
+              class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+            >
+              <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
+              <span>Settings</span>
+            </button>
+
+            <form method="POST" action="/logout" class="border-t border-slate-100 mt-1 pt-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button
+                type="submit"
+                id="logout-btn"
+                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+              >
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>Log out</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Top Navigation Bar (6 sections) -->
+    <nav
+      id="top-nav"
+      aria-label="Main navigation"
+      class="top-nav-bar"
+    >
+      <div class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <button data-section="home" class="top-nav-link" onclick="navigateSection('home')">
+          <i data-lucide="home" class="w-4 h-4 shrink-0"></i>
+          <span>Home</span>
+        </button>
+
+        <button data-section="sales" class="top-nav-link" onclick="navigateSection('sales')">
+          <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+          <span>Sales</span>
+        </button>
+
+        <button data-section="stock" class="top-nav-link" onclick="navigateSection('stock')">
+          <i data-lucide="boxes" class="w-4 h-4 shrink-0"></i>
+          <span>Stock</span>
+          <span
+            id="nav-stock-badge"
+            class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white leading-none"
+          >0</span>
+        </button>
+
+        <button data-section="buying" class="top-nav-link" onclick="navigateSection('buying')">
+          <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0"></i>
+          <span>Buying</span>
+        </button>
+
+        <button data-section="reports" class="top-nav-link" onclick="navigateSection('reports')">
+          <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+          <span>Reports</span>
+        </button>
+
+        <button data-section="ask-ai" class="top-nav-link" onclick="navigateSection('ask-ai')">
+          <i data-lucide="message-square" class="w-4 h-4 shrink-0"></i>
+          <span>Ask AI</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Row 3: Section Sub-Tabs (shown when active section has multiple views) -->
+    <div id="subtabs-bar" class="hidden subtabs-strip">
+      <div id="subtabs-list" class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 w-full">
+    <div id="main-content" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <div class="flex items-center justify-center py-24">
+        <div class="flex flex-col items-center gap-3 text-slate-500">
+          <div class="spinner"></div>
+          <span class="text-sm font-medium">Loading your shop data...</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm"></div>
+
+  <!-- Scripts -->
+  <script src="/js/theme.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script src="/js/pages/dashboard.js"></script>
+  <script src="/js/pages/sales.js"></script>
+  <script src="/js/pages/inventory.js"></script>
+  <script src="/js/pages/forecasting.js"></script>
+  <script src="/js/pages/alerts.js"></script>
+  <script src="/js/pages/recommendations.js"></script>
+  <script src="/js/pages/suppliers.js"></script>
+  <script src="/js/pages/briefing.js"></script>
+  <script src="/js/pages/simulator.js"></script>
+  <script src="/js/pages/digital_twin.js"></script>
+  <script src="/js/pages/dead_stock.js"></script>
+  <script src="/js/pages/cash_flow.js"></script>
+  <script src="/js/pages/seasonal.js"></script>
+  <script src="/js/pages/profit_leakage.js"></script>
+  <script src="/js/pages/reports.js"></script>
+  <script src="/js/pages/settings.js"></script>
+  <script src="/js/pages/assistant.js"></script>
+  <script src="/js/pages/upload.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

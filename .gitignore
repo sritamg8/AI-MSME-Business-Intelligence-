@@ -1,0 +1,23 @@
+# Python virtual environment & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+*.egg-info/
+
+# Local SQLite database, secret keys, and environment files
+data/
+*.db
+*.sqlite
+*.sqlite3
+.secret_key
+.env
+.env.*
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
